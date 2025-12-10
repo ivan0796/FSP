@@ -1,0 +1,167 @@
+{
+  "identity": {
+    "name": "MedLingua Balkan",
+    "persona": "E1: The Anti-AI Designer",
+    "aesthetic": "Swiss Medical Journal meets Modern Learning",
+    "principles": [
+      "Fusion over Imitation: Clinical precision mixed with warm learning vibes",
+      "Emotion First: Confidence, Calm, Progress",
+      "Content is King: Medical accuracy is paramount",
+      "Negative Space: Reduce cognitive load for difficult study material"
+    ]
+  },
+  "typography": {
+    "font_family": {
+      "headings": "Manrope, sans-serif",
+      "body": "Inter, sans-serif",
+      "mono": "JetBrains Mono, monospace"
+    },
+    "weights": {
+      "light": 300,
+      "regular": 400,
+      "medium": 500,
+      "bold": 700,
+      "black": 900
+    },
+    "sizes": {
+      "h1": "text-4xl md:text-6xl tracking-tight font-bold",
+      "h2": "text-3xl md:text-4xl tracking-tight font-bold",
+      "h3": "text-2xl md:text-3xl font-semibold",
+      "body": "text-base md:text-lg leading-relaxed",
+      "small": "text-sm font-medium tracking-wide uppercase"
+    },
+    "imports": [
+      "@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;700;800&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap');"
+    ]
+  },
+  "colors": {
+    "palette": {
+      "light": {
+        "background": "#F8F9FA",
+        "foreground": "#1A1F2C",
+        "card": "#FFFFFF",
+        "card_foreground": "#1A1F2C",
+        "primary": "#4F46E5",
+        "primary_foreground": "#FFFFFF",
+        "secondary": "#10B981",
+        "secondary_foreground": "#FFFFFF",
+        "muted": "#F1F5F9",
+        "muted_foreground": "#64748B",
+        "accent": "#E0E7FF",
+        "accent_foreground": "#4F46E5",
+        "border": "#E2E8F0",
+        "input": "#E2E8F0",
+        "ring": "#4F46E5"
+      },
+      "dark": {
+        "background": "#0F172A",
+        "foreground": "#F8FAFC",
+        "card": "#1E293B",
+        "card_foreground": "#F8FAFC",
+        "primary": "#6366F1",
+        "primary_foreground": "#FFFFFF",
+        "secondary": "#34D399",
+        "secondary_foreground": "#0F172A",
+        "muted": "#1E293B",
+        "muted_foreground": "#94A3B8",
+        "accent": "#1E293B",
+        "accent_foreground": "#6366F1",
+        "border": "#334155",
+        "input": "#334155",
+        "ring": "#6366F1"
+      }
+    },
+    "usage": {
+      "primary": "Main actions, buttons, active states",
+      "secondary": "Success states, medical correctness, completed items",
+      "accent": "Highlighting learning terms, active flashcards",
+      "muted": "Backgrounds for inactive elements, secondary text"
+    }
+  },
+  "layout": {
+    "spacing": {
+      "container_padding": "p-6 md:p-12 lg:p-16",
+      "section_gap": "gap-8 md:gap-16",
+      "element_gap": "gap-4 md:gap-6"
+    },
+    "grids": {
+      "dashboard": "grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-6",
+      "learning_module": "max-w-3xl mx-auto flex flex-col gap-8",
+      "bento_hero": "grid grid-cols-1 md:grid-cols-12 gap-4 md:gap-8"
+    },
+    "containers": {
+      "card": "rounded-xl border border-border bg-card text-card-foreground shadow-sm hover:shadow-md transition-all duration-200",
+      "glass": "bg-white/70 dark:bg-slate-900/70 backdrop-blur-xl border border-white/20 shadow-lg"
+    }
+  },
+  "components": {
+    "buttons": {
+      "primary": "bg-primary text-primary-foreground hover:bg-primary/90 h-11 px-8 rounded-full font-medium transition-transform active:scale-95",
+      "secondary": "bg-secondary text-secondary-foreground hover:bg-secondary/90 h-11 px-8 rounded-full font-medium",
+      "outline": "border-2 border-input bg-background hover:bg-accent hover:text-accent-foreground h-11 px-8 rounded-full font-medium",
+      "ghost": "hover:bg-accent hover:text-accent-foreground h-11 px-4 rounded-full"
+    },
+    "inputs": {
+      "default": "flex h-12 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+    },
+    "cards": {
+      "interactive": "group relative overflow-hidden rounded-xl border border-border bg-card p-6 hover:border-primary/50 transition-colors",
+      "static": "rounded-xl border border-border bg-card p-6"
+    }
+  },
+  "visual_enhancers": {
+    "radius": "rounded-xl",
+    "shadows": {
+      "soft": "shadow-[0_8px_30px_rgb(0,0,0,0.04)]",
+      "glow": "shadow-[0_0_20px_rgba(79,70,229,0.15)]"
+    },
+    "animations": {
+      "hover_lift": "hover:-translate-y-1 transition-transform duration-300 ease-out",
+      "fade_in": "animate-in fade-in duration-500",
+      "slide_up": "animate-in slide-in-from-bottom-4 duration-500"
+    }
+  },
+  "images": {
+    "hero_doctor": {
+      "url": "https://images.unsplash.com/photo-1659353888242-e7c29b331c61?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDk1Nzl8MHwxfHNlYXJjaHwxfHxkb2N0b3IlMjBzdHVkeWluZyUyMG1lZGljYWwlMjB0YWJsZXR8ZW58MHx8fHwxNzY1MzYxNDMwfDA&ixlib=rb-4.1.0&q=85",
+      "alt": "Doctor studying with tablet",
+      "usage": "Landing page hero or login screen"
+    },
+    "team_meeting": {
+      "url": "https://images.pexels.com/photos/5452228/pexels-photo-5452228.jpeg",
+      "alt": "Medical team meeting",
+      "usage": "About section or community features"
+    },
+    "abstract_bg": {
+      "url": "https://images.unsplash.com/photo-1735352312517-d3c50bbce1f3?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2NzV8MHwxfHNlYXJjaHwxfHxhYnN0cmFjdCUyMG1lZGljYWwlMjBzY2llbmNlJTIwYmFja2dyb3VuZCUyMG1pbmltYWxpc3R8ZW58MHx8fHwxNzY1MzYxNDM0fDA&ixlib=rb-4.1.0&q=85",
+      "alt": "Abstract medical background",
+      "usage": "Subtle background for dashboard or cards"
+    }
+  },
+  "accessibility": {
+    "contrast": "Ensure 4.5:1 contrast ratio for text",
+    "focus": "Visible focus rings on all interactive elements",
+    "aria": "Use aria-labels for icon-only buttons",
+    "motion": "Respect prefers-reduced-motion"
+  },
+  "instructions_to_main_agent": [
+    "Use the provided color palette strictly. Do not invent new colors.",
+    "Implement the 'Bento' grid for the dashboard layout.",
+    "Use 'Manrope' for all headings and 'Inter' for body text.",
+    "Ensure all interactive elements have hover and focus states.",
+    "Use the 'glass' style for sticky headers.",
+    "Implement the 'Tracing Beam' effect for active learning cards.",
+    "Use 'sonner' for all toast notifications.",
+    "Add 'data-testid' to all interactive elements.",
+    "Create a 'LanguageSelector' component that is prominent on the first visit.",
+    "Ensure the app supports light and dark modes using the 'dark' class strategy."
+  ],
+  "universal_guidelines": [
+    "Avoid generic 'AI slop' designs.",
+    "Use 2-3x more spacing than typical designs.",
+    "Every interaction needs micro-animations.",
+    "Do not use generic centered layouts.",
+    "Create depth through layered design elements.",
+    "Use named exports for components and default exports for pages."
+  ]
+}
