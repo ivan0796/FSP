@@ -3,6 +3,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import ClickableWord from "@/components/ClickableWord";
 import axios from "axios";
 import { ArrowLeft, Search, Volume2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -118,36 +119,27 @@ export default function VocabularyBrowser({ language }) {
                 <div className="flex items-start justify-between gap-4">
                   <div className="flex-1 space-y-2">
                     <div className="flex items-center gap-3">
-                      <span
-                        className="text-2xl font-bold cursor-pointer hover:text-primary transition-colors clickable-word"
-                        onClick={() => handleWordClick(term.german, term.id)}
-                        data-testid={`word-${term.id}`}
-                      >
-                        {translating === term.id ? (
-                          <Loader2 className="w-6 h-6 animate-spin inline" />
-                        ) : (
-                          term.german
-                        )}
-                      </span>
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        onClick={() => handlePlayAudio(term.german, term.id)}
-                        disabled={playingAudio === term.id}
-                        data-testid={`audio-btn-${term.id}`}
-                      >
-                        {playingAudio === term.id ? (
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                        ) : (
-                          <Volume2 className="w-4 h-4" />
-                        )}
-                      </Button>
+                      <ClickableWord
+                        word={term.german}
+                        language={language}
+                        className="text-2xl font-bold"
+                      />
                     </div>
                     {term.phonetic && (
                       <p className="text-sm font-mono text-muted-foreground">{term.phonetic}</p>
                     )}
                     {term[language] && (
                       <p className="text-lg text-secondary font-medium">→ {term[language]}</p>
+                    )}
+                    {term.wirkstoff && (
+                      <div className="pt-2 space-y-1 text-sm">
+                        <p><strong>Wirkstoff:</strong> {term.wirkstoff}</p>
+                        {term.indikation && <p><strong>Indikation:</strong> {term.indikation}</p>}
+                        {term.dosierung && <p><strong>Dosierung:</strong> {term.dosierung}</p>}
+                        {term.darreichungsform && <p><strong>Darreichungsform:</strong> {term.darreichungsform}</p>}
+                        {term.nebenwirkungen && <p><strong>Nebenwirkungen:</strong> {term.nebenwirkungen}</p>}
+                        {term.lagerung && <p><strong>Lagerung:</strong> {term.lagerung}</p>}
+                      </div>
                     )}
                     {term.example_sentence && (
                       <p className="text-sm text-muted-foreground italic">{term.example_sentence}</p>
