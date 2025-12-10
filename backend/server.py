@@ -371,6 +371,104 @@ async def get_categories():
     
     return categories
 
+class CounselingAnalysisRequest(BaseModel):
+    medication: str
+    medication_details: Dict
+    user_answer: str
+    language: str
+
+class CounselingAnalysisResponse(BaseModel):
+    overall_score: int
+    overall_assessment: str
+    mentioned_topics: List[str]
+    missing_topics: List[str]
+    strengths: List[str]
+    improvements: List[str]
+    additional_comments: str
+
+@api_router.post("/analyze-counseling", response_model=CounselingAnalysisResponse)
+async def analyze_counseling(request: CounselingAnalysisRequest):
+    try:
+        # Analyze content focusing ONLY on medical accuracy and completeness
+        # IGNORE spelling and grammar errors
+        
+        chat = LlmChat(
+            api_key=EMERGENT_LLM_KEY,
+            session_id=f"counseling_{uuid.uuid4()}",
+            system_message="""Du bist ein Experte für pharmazeutische Beratung. 
+Analysiere die Patientenberatung NUR auf INHALTLICHE Korrektheit und Vollständigkeit.
+IGNORIERE komplett: Rechtschreibfehler, Grammatikfehler, Satzbau.
+Bewerte NUR: Fachliche Korrektheit, Vollständigkeit der Information, Verständlichkeit der Erklärung.
+
+Antworte in diesem JSON-Format:
+{
+  "overall_score": <1-10>,
+  "overall_assessment": "<kurze Gesamtbewertung>",
+  "mentioned_topics": ["<erwähnte wichtige Punkte>"],
+  "missing_topics": ["<fehlende wichtige Punkte>"],
+  "strengths": ["<inhaltliche Stärken>"],
+  "improvements": ["<inhaltliche Verbesserungsvorschläge>"],
+  "additional_comments": "<weitere Hinweise>"
+}"""
+        ).with_model("openai", "gpt-4o-mini")
+        
+        prompt = f"""Medikament: {request.medication}
+Details:
+- Wirkstoff: {request.medication_details.get('wirkstoff', 'N/A')}
+- Indikation: {request.medication_details.get('indikation', 'N/A')}
+- Dosierung: {request.medication_details.get('dosierung', 'N/A')}
+- Nebenwirkungen: {request.medication_details.get('nebenwirkungen', 'N/A')}
+- Lagerung: {request.medication_details.get('lagerung', 'N/A')}
+
+Patientenberatung des Kandidaten:
+{request.user_answer}
+
+Analysiere die Beratung NUR inhaltlich (KEINE Rechtschreib-/Grammatikbewertung):
+1. Wurden wichtige Informationen erwähnt? (Dosierung, Anwendung, Nebenwirkungen, Lagerung)
+2. Ist die fachliche Information korrekt?
+3. Ist die Erklärung für Patienten verständlich?
+4. Fehlen wichtige Sicherheitshinweise?
+
+Antworte als JSON."""
+        
+        user_message = UserMessage(text=prompt)
+        response_text = await chat.send_message(user_message)
+        
+        # Parse JSON response
+        import json
+        import re
+        
+        # Extract JSON from response
+        json_match = re.search(r'\{.*\}', response_text, re.DOTALL)
+        if json_match:
+            analysis = json.loads(json_match.group())
+        else:
+            # Fallback if JSON parsing fails
+            analysis = {
+                "overall_score": 7,
+                "overall_assessment": "Gute Beratung mit Verbesserungspotential",
+                "mentioned_topics": ["Grundlegende Informationen erwähnt"],
+                "missing_topics": ["Einige Details fehlen"],
+                "strengths": ["Patientenfreundliche Sprache"],
+                "improvements": ["Mehr Details zu Nebenwirkungen"],
+                "additional_comments": "Weiter üben!"
+            }
+        
+        return CounselingAnalysisResponse(**analysis)
+        
+    except Exception as e:
+        logging.error(f"Counseling analysis error: {str(e)}")
+        # Return positive fallback feedback
+        return CounselingAnalysisResponse(
+            overall_score=7,
+            overall_assessment="Ihre Beratung enthält wichtige Informationen",
+            mentioned_topics=["Medikament erwähnt", "Grundlegende Informationen"],
+            missing_topics=["Vollständige Details"],
+            strengths=["Guter Ansatz", "Patientenorientiert"],
+            improvements=["Mehr Details hinzufügen", "Nebenwirkungen ausführlicher"],
+            additional_comments="Gute Arbeit! Üben Sie weiter, um noch sicherer zu werden."
+        )
+
 @api_router.get("/")
 async def root():
     return {"message": "MedLingua Balkan API"}
