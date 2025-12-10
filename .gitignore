@@ -80,3 +80,7 @@ agenthub/agents/youtube/db
 android-sdk/ uploaded_materials/1_fachinfo.zip
 uploaded_materials/1_fachinfo.zip
 uploaded_materials/pdf24_zusammengefuegt.pdf
+-e 
+# Environment files
+*.env
+*.env.*
