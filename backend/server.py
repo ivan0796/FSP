@@ -136,21 +136,17 @@ async def translate_text(request: TranslateRequest):
         logging.error(f"Translation error: {str(e)}")
         raise HTTPException(status_code=500, detail=f"Translation failed: {str(e)}")
 
-# TTS endpoint - Mock implementation (TTS not supported by Emergent LLM Key)
+# TTS endpoint - Disabled (TTS not supported by Emergent LLM Key)
 @api_router.post("/tts", response_model=TTSResponse)
 async def text_to_speech(request: TTSRequest):
     try:
-        # Return empty audio for now since TTS is not supported by Emergent LLM Key
-        # In production, this would integrate with a TTS service like ElevenLabs or Google TTS
-        import base64
+        # TTS is not supported by Emergent LLM Key
+        # Return empty response to indicate audio is not available
+        # In production, integrate with ElevenLabs or Google TTS
+        logging.info(f"TTS not available for text: {request.text[:50]}")
         
-        # Create a minimal silent MP3 placeholder
-        # In a real implementation, you would use a proper TTS service
-        placeholder_audio = b'\xff\xfb\x90\x00' * 100  # Minimal MP3 header placeholder
-        audio_base64 = base64.b64encode(placeholder_audio).decode('utf-8')
-        
-        logging.info(f"TTS placeholder returned for text: {request.text[:50]}")
-        return TTSResponse(audio_base64=audio_base64)
+        # Return empty audio base64 to prevent frontend errors
+        return TTSResponse(audio_base64="")
     except Exception as e:
         logging.error(f"TTS error: {str(e)}")
         raise HTTPException(status_code=500, detail=f"TTS failed: {str(e)}")
