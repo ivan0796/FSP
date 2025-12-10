@@ -33,40 +33,6 @@ export default function VocabularyBrowser({ language }) {
     }
   };
 
-  const handleWordClick = async (word, termId) => {
-    if (translating === termId) return;
-    
-    setTranslating(termId);
-    try {
-      const response = await axios.post(`${API}/translate`, {
-        text: word,
-        target_language: language
-      });
-      toast.success(`🇩🇪 ${word} → ${response.data.translated}`, {
-        description: `Aussprache: ${response.data.phonetic}`
-      });
-    } catch (error) {
-      toast.error("Übersetzung fehlgeschlagen");
-    } finally {
-      setTranslating(null);
-    }
-  };
-
-  const handlePlayAudio = async (text, termId) => {
-    if (playingAudio === termId) return;
-    
-    setPlayingAudio(termId);
-    try {
-      const response = await axios.post(`${API}/tts`, { text });
-      const audio = new Audio(`data:audio/mp3;base64,${response.data.audio_base64}`);
-      audio.play();
-      audio.onended = () => setPlayingAudio(null);
-    } catch (error) {
-      toast.error("Aussprache fehlgeschlagen");
-      setPlayingAudio(null);
-    }
-  };
-
   const filteredTerms = terms.filter((term) =>
     term.german.toLowerCase().includes(searchQuery.toLowerCase())
   );
