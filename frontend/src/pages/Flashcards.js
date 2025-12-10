@@ -39,10 +39,19 @@ export default function Flashcards({ language }) {
     
     setPlayingAudio(true);
     try {
-      const response = await axios.post(`${API}/tts`, { text });
-      const audio = new Audio(`data:audio/mp3;base64,${response.data.audio_base64}`);
-      audio.play();
-      audio.onended = () => setPlayingAudio(false);
+      // Use puter.js for TTS
+      if (window.puter && window.puter.ai && window.puter.ai.txt2speech) {
+        const audio = await window.puter.ai.txt2speech(text);
+        audio.play();
+        audio.onended = () => setPlayingAudio(false);
+        audio.onerror = () => {
+          toast.error("Aussprache fehlgeschlagen");
+          setPlayingAudio(false);
+        };
+      } else {
+        toast.info("Audio wird initialisiert...");
+        setPlayingAudio(false);
+      }
     } catch (error) {
       toast.error("Aussprache fehlgeschlagen");
       setPlayingAudio(false);
