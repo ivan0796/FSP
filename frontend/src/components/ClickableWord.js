@@ -40,21 +40,23 @@ export default function ClickableWord({ word, language, className = "" }) {
     
     setPlayingAudio(true);
     try {
-      const response = await axios.post(`${API}/tts`, { text: word });
-      
-      // Check if audio is available
-      if (!response.data.audio_base64 || response.data.audio_base64 === "") {
-        toast.info("Audio-Aussprache nicht verfügbar", {
-          description: "TTS-Service ist aktuell nicht aktiv"
+      // Use puter.js for TTS (no API key needed!)
+      if (window.puter && window.puter.ai && window.puter.ai.txt2speech) {
+        const audio = await window.puter.ai.txt2speech(word);
+        audio.play();
+        audio.onended = () => setPlayingAudio(false);
+        audio.onerror = () => {
+          toast.error("Aussprache fehlgeschlagen");
+          setPlayingAudio(false);
+        };
+      } else {
+        toast.info("Audio wird geladen...", {
+          description: "Puter.js TTS wird initialisiert"
         });
         setPlayingAudio(false);
-        return;
       }
-      
-      const audio = new Audio(`data:audio/mp3;base64,${response.data.audio_base64}`);
-      audio.play();
-      audio.onended = () => setPlayingAudio(false);
     } catch (error) {
+      console.error("TTS error:", error);
       toast.error("Aussprache nicht verfügbar");
       setPlayingAudio(false);
     }
