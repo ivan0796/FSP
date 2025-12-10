@@ -1,4 +1,4 @@
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, HTTPException
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -6,10 +6,12 @@ import os
 import logging
 from pathlib import Path
 from pydantic import BaseModel, Field, ConfigDict
-from typing import List
+from typing import List, Optional, Dict
 import uuid
 from datetime import datetime, timezone
-
+from emergentintegrations.llm.chat import LlmChat, UserMessage
+import base64
+import io
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -25,46 +27,335 @@ app = FastAPI()
 # Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
 
+# Get API key
+EMERGENT_LLM_KEY = os.environ.get('EMERGENT_LLM_KEY')
 
-# Define Models
-class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
-    
+# Pydantic Models
+class VocabularyTerm(BaseModel):
+    model_config = ConfigDict(extra="ignore")
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    german: str
+    croatian: Optional[str] = None
+    serbian: Optional[str] = None
+    bosnian: Optional[str] = None
+    category: str
+    phonetic: Optional[str] = None
+    example_sentence: Optional[str] = None
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
-class StatusCheckCreate(BaseModel):
-    client_name: str
+class TranslateRequest(BaseModel):
+    text: str
+    target_language: str  # "croatian", "serbian", "bosnian"
 
-# Add your routes to the router instead of directly to app
+class TranslateResponse(BaseModel):
+    original: str
+    translated: str
+    phonetic: str
+    language: str
+
+class TTSRequest(BaseModel):
+    text: str
+
+class TTSResponse(BaseModel):
+    audio_base64: str
+
+class QuizQuestion(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    question: str
+    options: List[str]
+    correct_answer: str
+    category: str
+    explanation: Optional[str] = None
+
+class QuizGenerateRequest(BaseModel):
+    category: str
+    count: int = 5
+    language: str
+
+class LearningProgress(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    user_language: str
+    category: str
+    completed_terms: int = 0
+    total_terms: int = 0
+    quiz_score: int = 0
+    last_updated: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class Category(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    name_de: str
+    name_hr: str
+    name_sr: str
+    name_bs: str
+    icon: str
+    description: str
+
+# Translation endpoint
+@api_router.post("/translate", response_model=TranslateResponse)
+async def translate_text(request: TranslateRequest):
+    try:
+        # Map language names
+        lang_map = {
+            "croatian": "Kroatisch",
+            "serbian": "Serbisch",
+            "bosnian": "Bosnisch"
+        }
+        target_lang = lang_map.get(request.target_language, "Kroatisch")
+        
+        # Initialize LLM Chat
+        chat = LlmChat(
+            api_key=EMERGENT_LLM_KEY,
+            session_id=f"translate_{uuid.uuid4()}",
+            system_message=f"Du bist ein professioneller medizinischer Übersetzer. Übersetze deutsche medizinische Begriffe präzise ins {target_lang}. Antworte NUR mit der Übersetzung, keine Erklärungen."
+        ).with_model("openai", "gpt-4o-mini")
+        
+        # Get translation
+        user_message = UserMessage(text=request.text)
+        translation = await chat.send_message(user_message)
+        
+        # Generate phonetic pronunciation
+        phonetic_chat = LlmChat(
+            api_key=EMERGENT_LLM_KEY,
+            session_id=f"phonetic_{uuid.uuid4()}",
+            system_message="Du bist ein Aussprache-Experte. Erstelle eine einfache phonetische Schreibweise für deutsche medizinische Begriffe. Nutze einfache Silbentrennung mit Bindestrichen. Beispiel: 'Abdomen' wird zu 'Ab-do-men'. Antworte NUR mit der phonetischen Schreibweise."
+        ).with_model("openai", "gpt-4o-mini")
+        
+        phonetic_message = UserMessage(text=request.text)
+        phonetic = await phonetic_chat.send_message(phonetic_message)
+        
+        return TranslateResponse(
+            original=request.text,
+            translated=translation.strip(),
+            phonetic=phonetic.strip(),
+            language=request.target_language
+        )
+    except Exception as e:
+        logging.error(f"Translation error: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Translation failed: {str(e)}")
+
+# TTS endpoint
+@api_router.post("/tts", response_model=TTSResponse)
+async def text_to_speech(request: TTSRequest):
+    try:
+        from openai import AsyncOpenAI
+        
+        # Initialize OpenAI client with Emergent key
+        client = AsyncOpenAI(api_key=EMERGENT_LLM_KEY)
+        
+        # Generate speech
+        response = await client.audio.speech.create(
+            model="tts-1",
+            voice="alloy",
+            input=request.text,
+            response_format="mp3"
+        )
+        
+        # Convert to base64
+        audio_bytes = response.content
+        audio_base64 = base64.b64encode(audio_bytes).decode('utf-8')
+        
+        return TTSResponse(audio_base64=audio_base64)
+    except Exception as e:
+        logging.error(f"TTS error: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"TTS failed: {str(e)}")
+
+# Vocabulary endpoints
+@api_router.get("/vocabulary", response_model=List[VocabularyTerm])
+async def get_vocabulary(category: Optional[str] = None, limit: int = 50):
+    query = {} if not category else {"category": category}
+    terms = await db.vocabulary.find(query, {"_id": 0}).limit(limit).to_list(limit)
+    
+    for term in terms:
+        if isinstance(term.get('created_at'), str):
+            term['created_at'] = datetime.fromisoformat(term['created_at'])
+    
+    return terms
+
+@api_router.post("/vocabulary", response_model=VocabularyTerm)
+async def add_vocabulary(term: VocabularyTerm):
+    doc = term.model_dump()
+    doc['created_at'] = doc['created_at'].isoformat()
+    await db.vocabulary.insert_one(doc)
+    return term
+
+# Quiz generation endpoint
+@api_router.post("/quiz/generate", response_model=List[QuizQuestion])
+async def generate_quiz(request: QuizGenerateRequest):
+    try:
+        # Get vocabulary for category
+        terms = await db.vocabulary.find({"category": request.category}, {"_id": 0}).limit(20).to_list(20)
+        
+        if len(terms) < 4:
+            raise HTTPException(status_code=400, detail="Not enough vocabulary terms for quiz")
+        
+        # Use LLM to generate quiz questions
+        lang_map = {
+            "croatian": "Kroatisch",
+            "serbian": "Serbisch",
+            "bosnian": "Bosnisch"
+        }
+        target_lang = lang_map.get(request.language, "Kroatisch")
+        
+        terms_text = "\n".join([f"- {t['german']}: {t.get(request.language, '')}" for t in terms[:10]])
+        
+        chat = LlmChat(
+            api_key=EMERGENT_LLM_KEY,
+            session_id=f"quiz_{uuid.uuid4()}",
+            system_message=f"""Du bist ein Experte für medizinische Fachsprachenprüfungen. 
+Erstelle {request.count} Multiple-Choice-Fragen basierend auf den gegebenen medizinischen Begriffen.
+Jede Frage sollte 4 Antwortmöglichkeiten haben.
+Format jede Frage so:
+FRAGE: [Frage auf Deutsch]
+A) [Option 1]
+B) [Option 2]
+C) [Option 3]
+D) [Option 4]
+KORREKT: [A/B/C/D]
+ERKLÄRUNG: [Kurze Erklärung]
+---
+"""
+        ).with_model("openai", "gpt-4o-mini")
+        
+        prompt = f"Erstelle {request.count} Fragen aus diesen medizinischen Begriffen (Deutsch-{target_lang}):\n{terms_text}"
+        message = UserMessage(text=prompt)
+        response = await chat.send_message(message)
+        
+        # Parse response into questions
+        questions = []
+        question_blocks = response.split("---")
+        
+        for block in question_blocks[:request.count]:
+            if "FRAGE:" not in block:
+                continue
+            
+            lines = block.strip().split("\n")
+            question_text = ""
+            options = []
+            correct = ""
+            explanation = ""
+            
+            for line in lines:
+                if line.startswith("FRAGE:"):
+                    question_text = line.replace("FRAGE:", "").strip()
+                elif line.strip().startswith(("A)", "B)", "C)", "D)")):
+                    options.append(line.strip()[3:].strip())
+                elif line.startswith("KORREKT:"):
+                    correct_letter = line.replace("KORREKT:", "").strip()
+                    correct_index = ord(correct_letter) - ord('A')
+                    if 0 <= correct_index < len(options):
+                        correct = options[correct_index]
+                elif line.startswith("ERKLÄRUNG:"):
+                    explanation = line.replace("ERKLÄRUNG:", "").strip()
+            
+            if question_text and len(options) == 4 and correct:
+                questions.append(QuizQuestion(
+                    question=question_text,
+                    options=options,
+                    correct_answer=correct,
+                    category=request.category,
+                    explanation=explanation
+                ))
+        
+        return questions[:request.count]
+    except Exception as e:
+        logging.error(f"Quiz generation error: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Quiz generation failed: {str(e)}")
+
+# Progress endpoints
+@api_router.get("/progress", response_model=LearningProgress)
+async def get_progress(language: str, category: str):
+    progress = await db.progress.find_one(
+        {"user_language": language, "category": category},
+        {"_id": 0}
+    )
+    
+    if not progress:
+        # Create new progress
+        total = await db.vocabulary.count_documents({"category": category})
+        new_progress = LearningProgress(
+            user_language=language,
+            category=category,
+            total_terms=total
+        )
+        doc = new_progress.model_dump()
+        doc['last_updated'] = doc['last_updated'].isoformat()
+        await db.progress.insert_one(doc)
+        return new_progress
+    
+    if isinstance(progress.get('last_updated'), str):
+        progress['last_updated'] = datetime.fromisoformat(progress['last_updated'])
+    
+    return LearningProgress(**progress)
+
+@api_router.post("/progress", response_model=LearningProgress)
+async def update_progress(progress: LearningProgress):
+    doc = progress.model_dump()
+    doc['last_updated'] = datetime.now(timezone.utc).isoformat()
+    
+    await db.progress.update_one(
+        {"user_language": progress.user_language, "category": progress.category},
+        {"$set": doc},
+        upsert=True
+    )
+    
+    return progress
+
+# Categories endpoint
+@api_router.get("/categories", response_model=List[Category])
+async def get_categories():
+    categories = await db.categories.find({}, {"_id": 0}).to_list(100)
+    
+    if not categories:
+        # Initialize default categories
+        default_categories = [
+            Category(
+                name_de="Medikamente",
+                name_hr="Lijekovi",
+                name_sr="Лекови",
+                name_bs="Lijekovi",
+                icon="pill",
+                description="Arzneimittel und Medikamente"
+            ),
+            Category(
+                name_de="Lateinische Begriffe",
+                name_hr="Latinski pojmovi",
+                name_sr="Латински појмови",
+                name_bs="Latinski pojmovi",
+                icon="book-open",
+                description="Medizinische Fachbegriffe auf Latein"
+            ),
+            Category(
+                name_de="Redemittel",
+                name_hr="Izrazi",
+                name_sr="Изрази",
+                name_bs="Izrazi",
+                icon="message-circle",
+                description="Standardphrasen für Patientengespräche"
+            ),
+            Category(
+                name_de="Anwendung",
+                name_hr="Primjena",
+                name_sr="Примена",
+                name_bs="Primjena",
+                icon="syringe",
+                description="Art der Medikamentenanwendung"
+            )
+        ]
+        
+        for cat in default_categories:
+            doc = cat.model_dump()
+            await db.categories.insert_one(doc)
+        
+        return default_categories
+    
+    return categories
+
 @api_router.get("/")
 async def root():
-    return {"message": "Hello World"}
-
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
-    
-    # Convert to dict and serialize datetime to ISO string for MongoDB
-    doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
-    
-    _ = await db.status_checks.insert_one(doc)
-    return status_obj
-
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
-    
-    # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
-    
-    return status_checks
+    return {"message": "MedLingua Balkan API"}
 
 # Include the router in the main app
 app.include_router(api_router)
