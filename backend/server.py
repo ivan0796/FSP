@@ -136,12 +136,11 @@ async def translate_text(request: TranslateRequest):
         logging.error(f"Translation error: {str(e)}")
         raise HTTPException(status_code=500, detail=f"Translation failed: {str(e)}")
 
-# TTS endpoint - Google Cloud Text-to-Speech
+# TTS endpoint - Google Cloud Text-to-Speech via REST API
 @api_router.post("/tts", response_model=TTSResponse)
 async def text_to_speech(request: TTSRequest):
     try:
-        from google.cloud import texttospeech
-        import json
+        import httpx
         
         # Get API key from environment
         api_key = os.environ.get('GOOGLE_CLOUD_TTS_API_KEY')
@@ -150,47 +149,44 @@ async def text_to_speech(request: TTSRequest):
             logging.error("Google Cloud TTS API key not found")
             return TTSResponse(audio_base64="")
         
-        # Create client with API key
-        client = texttospeech.TextToSpeechClient(
-            client_options={"api_key": api_key}
-        )
+        # Google Cloud TTS REST API endpoint
+        url = f"https://texttospeech.googleapis.com/v1/text:synthesize?key={api_key}"
         
-        # Set up the synthesis input
-        synthesis_input = texttospeech.SynthesisInput(text=request.text)
+        # Request payload
+        payload = {
+            "input": {"text": request.text},
+            "voice": {
+                "languageCode": "de-DE",
+                "name": "de-DE-Neural2-F",  # High-quality German female voice
+                "ssmlGender": "FEMALE"
+            },
+            "audioConfig": {
+                "audioEncoding": "MP3",
+                "speakingRate": 0.9  # Slightly slower for learning
+            }
+        }
         
-        # Build the voice request with German language
-        voice = texttospeech.VoiceSelectionParams(
-            language_code="de-DE",
-            name="de-DE-Neural2-F",  # High-quality German female voice
-            ssml_gender=texttospeech.SsmlVoiceGender.FEMALE
-        )
-        
-        # Select the audio file type
-        audio_config = texttospeech.AudioConfig(
-            audio_encoding=texttospeech.AudioEncoding.MP3,
-            speaking_rate=0.9  # Slightly slower for learning
-        )
-        
-        # Perform the text-to-speech request
-        response = client.synthesize_speech(
-            input=synthesis_input,
-            voice=voice,
-            audio_config=audio_config
-        )
-        
-        # Convert audio content to base64
-        audio_base64 = base64.b64encode(response.audio_content).decode('utf-8')
-        
-        logging.info(f"Google Cloud TTS generated for: {request.text[:50]}")
-        return TTSResponse(audio_base64=audio_base64)
+        # Make async HTTP request
+        async with httpx.AsyncClient() as client:
+            response = await client.post(url, json=payload, timeout=30.0)
+            
+            if response.status_code == 200:
+                result = response.json()
+                audio_base64 = result.get("audioContent", "")
+                
+                if audio_base64:
+                    logging.info(f"Google Cloud TTS generated for: {request.text[:50]}")
+                    return TTSResponse(audio_base64=audio_base64)
+                else:
+                    logging.error("No audio content in response")
+                    return TTSResponse(audio_base64="")
+            else:
+                logging.error(f"Google Cloud TTS API error: {response.status_code} - {response.text}")
+                return TTSResponse(audio_base64="")
         
     except Exception as e:
         logging.error(f"Google Cloud TTS error: {str(e)}")
-        # Return empty audio on error
         return TTSResponse(audio_base64="")
-    except Exception as e:
-        logging.error(f"TTS error: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"TTS failed: {str(e)}")
 
 # Vocabulary endpoints
 @api_router.get("/vocabulary", response_model=List[VocabularyTerm])
