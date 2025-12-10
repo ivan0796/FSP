@@ -17,8 +17,6 @@ export default function VocabularyBrowser({ language }) {
   const [terms, setTerms] = useState([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(true);
-  const [translating, setTranslating] = useState(null);
-  const [playingAudio, setPlayingAudio] = useState(null);
 
   useEffect(() => {
     fetchTerms();
