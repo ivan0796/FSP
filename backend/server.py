@@ -220,8 +220,11 @@ ERKLÄRUNG: [Kurze Erklärung]
         questions = []
         question_blocks = response.split("---")
         
+        logging.info(f"LLM Response for quiz: {response[:500]}")
+        logging.info(f"Split into {len(question_blocks)} blocks")
+        
         for block in question_blocks[:request.count]:
-            if "FRAGE:" not in block:
+            if "FRAGE:" not in block and "Frage:" not in block:
                 continue
             
             lines = block.strip().split("\n")
@@ -231,17 +234,19 @@ ERKLÄRUNG: [Kurze Erklärung]
             explanation = ""
             
             for line in lines:
-                if line.startswith("FRAGE:"):
-                    question_text = line.replace("FRAGE:", "").strip()
-                elif line.strip().startswith(("A)", "B)", "C)", "D)")):
+                line_upper = line.strip().upper()
+                if "FRAGE:" in line_upper:
+                    question_text = line.split(":", 1)[1].strip() if ":" in line else ""
+                elif line.strip().startswith(("A)", "B)", "C)", "D)", "a)", "b)", "c)", "d)")):
                     options.append(line.strip()[3:].strip())
-                elif line.startswith("KORREKT:"):
-                    correct_letter = line.replace("KORREKT:", "").strip()
-                    correct_index = ord(correct_letter) - ord('A')
-                    if 0 <= correct_index < len(options):
-                        correct = options[correct_index]
-                elif line.startswith("ERKLÄRUNG:"):
-                    explanation = line.replace("ERKLÄRUNG:", "").strip()
+                elif "KORREKT:" in line_upper or "RICHTIG:" in line_upper:
+                    correct_letter = line.split(":", 1)[1].strip().upper()[0] if ":" in line else ""
+                    if correct_letter in "ABCD":
+                        correct_index = ord(correct_letter) - ord('A')
+                        if 0 <= correct_index < len(options):
+                            correct = options[correct_index]
+                elif "ERKLÄRUNG:" in line_upper or "ERKLÄRUNG:" in line_upper:
+                    explanation = line.split(":", 1)[1].strip() if ":" in line else ""
             
             if question_text and len(options) == 4 and correct:
                 questions.append(QuizQuestion(
@@ -250,6 +255,30 @@ ERKLÄRUNG: [Kurze Erklärung]
                     correct_answer=correct,
                     category=request.category,
                     explanation=explanation
+                ))
+                logging.info(f"Successfully parsed question: {question_text[:50]}")
+        
+        logging.info(f"Total questions generated: {len(questions)}")
+        
+        # If no questions were parsed, create fallback questions from vocabulary
+        if len(questions) == 0 and len(terms) >= 4:
+            import random
+            for i in range(min(request.count, len(terms))):
+                term = terms[i]
+                wrong_terms = [t for t in terms if t['id'] != term['id']]
+                wrong_options = random.sample(wrong_terms, min(3, len(wrong_terms)))
+                
+                all_options = [term.get(request.language, term['german'])] + [
+                    t.get(request.language, t['german']) for t in wrong_options
+                ]
+                random.shuffle(all_options)
+                
+                questions.append(QuizQuestion(
+                    question=f"Was bedeutet '{term['german']}' auf {target_lang}?",
+                    options=all_options,
+                    correct_answer=term.get(request.language, term['german']),
+                    category=request.category,
+                    explanation=f"Phonetik: {term.get('phonetic', '')}"
                 ))
         
         return questions[:request.count]
